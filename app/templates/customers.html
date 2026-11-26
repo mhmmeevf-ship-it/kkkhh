@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}إدارة العملاء | خِدمة{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Bar & Search -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-slate-900">إدارة العملاء</h1>
+            <p class="text-xs text-slate-500 mt-1">سجل العملاء، عدد الطلبات، إجمالي المشتريات، وتفاصيل التعامل</p>
+        </div>
+        <button onclick="document.getElementById('new-customer-modal').classList.remove('hidden')" class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm px-4 py-2.5 rounded-xl shadow-sm transition-all flex items-center gap-2 self-start sm:self-auto">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>+ إضافة عميل جديد</span>
+        </button>
+    </div>
+
+    <!-- Search Form Bar -->
+    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3">
+        <form action="/customers" method="GET" class="flex-1 flex items-center gap-3">
+            <div class="relative flex-1">
+                <span class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </span>
+                <input type="text" name="search" value="{{ search or '' }}" placeholder="ابحث فوري باسم العميل أو رقم الجوال..." class="w-full bg-slate-50 border border-slate-200 rounded-xl pr-10 pl-4 py-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition-colors">
+                بحث
+            </button>
+            {% if search %}
+            <a href="/customers" class="bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-sm px-3 py-2.5 rounded-xl transition-colors">
+                إلغاء البحث
+            </a>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Customers Grid / Table -->
+    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+                <thead class="bg-slate-50 text-slate-500 font-semibold text-xs border-b border-slate-100">
+                    <tr>
+                        <th class="py-3.5 px-6">العميل</th>
+                        <th class="py-3.5 px-6">رقم الجوال</th>
+                        <th class="py-3.5 px-6 text-center">عدد الطلبات</th>
+                        <th class="py-3.5 px-6">إجمالي المنفق</th>
+                        <th class="py-3.5 px-6">ملاحظات</th>
+                        <th class="py-3.5 px-6">سجل التعامل</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    {% for c in customers %}
+                    <tr class="hover:bg-slate-50/60 transition-colors">
+                        <td class="py-4 px-6">
+                            <div class="font-bold text-slate-900">{{ c.name }}</div>
+                            <div class="text-xs text-slate-400">مسجل منذ {{ c.created_at.strftime('%Y-%m-%d') }}</div>
+                        </td>
+                        <td class="py-4 px-6 font-mono text-xs dir-ltr text-right text-slate-600">
+                            {{ c.phone }}
+                        </td>
+                        <td class="py-4 px-6 text-center font-bold text-slate-900">
+                            <span class="inline-block px-2.5 py-1 rounded-full bg-slate-100 text-xs">
+                                {{ c.orders_count }} طلبات
+                            </span>
+                        </td>
+                        <td class="py-4 px-6 font-black text-brand-700">
+                            {{ "{:,.2f}".format(c.total_spent) }} <span class="text-xs font-normal text-slate-500">ر.س</span>
+                        </td>
+                        <td class="py-4 px-6 text-xs text-slate-500 max-w-xs truncate">
+                            {{ c.notes or '—' }}
+                        </td>
+                        <td class="py-4 px-6">
+                            <button onclick="openHistoryModal('modal-cust-{{ c.id }}')" class="text-xs font-bold text-brand-600 hover:text-brand-800 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg transition-colors">
+                                سجل الطلبات ({{ c.orders_count }})
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-slate-400">
+                            لم يتم العثور على أي عميل
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Customer History Modals -->
+{% for c in customers %}
+<div id="modal-cust-{{ c.id }}" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative">
+        <button onclick="closeHistoryModal('modal-cust-{{ c.id }}')" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600">✕</button>
+        <div class="mb-4 pb-3 border-b border-slate-100">
+            <h3 class="text-lg font-bold text-slate-900">سجل طلبات العميل: {{ c.name }}</h3>
+            <div class="text-xs text-slate-500 flex gap-4 mt-1">
+                <span>الجوال: <b class="text-slate-700 dir-ltr">{{ c.phone }}</b></span>
+                <span>إجمالي الطلبات: <b class="text-slate-700">{{ c.orders_count }}</b></span>
+                <span>إجمالي المنفق: <b class="text-brand-700">{{ "{:,.2f}".format(c.total_spent) }} ر.س</b></span>
+            </div>
+        </div>
+
+        <div class="space-y-3 max-h-96 overflow-y-auto">
+            {% for o in c.orders %}
+            <div class="p-3 rounded-xl border border-slate-100 bg-slate-50/70 flex items-center justify-between gap-4">
+                <div>
+                    <div class="font-bold text-sm text-slate-900">#{{ o.id }} - {{ o.title }}</div>
+                    <div class="text-xs text-slate-400 mt-0.5">{{ o.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                </div>
+                <div class="text-left">
+                    <div class="font-bold text-sm text-slate-900">{{ "{:,.2f}".format(o.amount) }} ر.س</div>
+                    <span class="inline-block mt-1 text-xs px-2 py-0.5 rounded-full font-bold {% if o.status == 'مكتمل' %}bg-emerald-100 text-emerald-800{% elif o.status == 'قيد التنفيذ' %}bg-amber-100 text-amber-800{% else %}bg-blue-100 text-blue-800{% endif %}">
+                        {{ o.status }}
+                    </span>
+                </div>
+            </div>
+            {% else %}
+            <p class="text-center text-sm text-slate-400 py-6">لا توجد طلبات مسجلة لهذا العميل حتى الآن</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<!-- New Customer Modal -->
+<div id="new-customer-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+        <button onclick="document.getElementById('new-customer-modal').classList.add('hidden')" class="absolute top-5 left-5 text-slate-400 hover:text-slate-600">✕</button>
+        <h3 class="text-xl font-bold text-slate-900 mb-4">إضافة عميل جديد</h3>
+        
+        <form action="/customers" method="POST" class="space-y-4">
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل *</label>
+                <input type="text" name="name" required placeholder="مثلاً: محمد علي القحطاني" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">رقم الجوال *</label>
+                <input type="text" name="phone" required placeholder="05xxxxxxxx" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات (اختياري)</label>
+                <textarea name="notes" rows="2" placeholder="تفضيلات العميل أو تفاصيل إضافية..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <div class="pt-2">
+                <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl shadow-md transition-all">
+                    حفظ العميل
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function openHistoryModal(id) {
+        document.getElementById(id).classList.remove('hidden');
+    }
+    function closeHistoryModal(id) {
+        document.getElementById(id).classList.add('hidden');
+    }
+</script>
+{% endblock %}
